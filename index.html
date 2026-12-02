@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OSM Garmin地図メーカー</title>
+  <meta name="description" content="OpenStreetMapのデータからGarmin用のimg地図を、ブラウザだけで作成します（mkgmap / splitter を CheerpJ で実行）。">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <h1>OSM Garmin地図メーカー</h1>
+      <p class="lead">OpenStreetMap の <code>.osm.pbf</code> から Garmin 用の <code>gmapsupp.img</code> を作ります。処理はすべてこのブラウザの中で行われ、ファイルが外部に送信されることはありません。</p>
+      <nav class="tabs" role="tablist" aria-label="画面切替">
+        <button role="tab" id="tab-build" aria-controls="panel-build" aria-selected="true">地図生成</button>
+        <button role="tab" id="tab-typ" aria-controls="panel-typ" aria-selected="false">TYP編集</button>
+        <button role="tab" id="tab-help" aria-controls="panel-help" aria-selected="false">使い方</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- ======================= 地図生成 ======================= -->
+    <section id="panel-build" role="tabpanel" aria-labelledby="tab-build">
+      <div class="card">
+        <h2><span class="step">1</span>OSMデータを選ぶ</h2>
+        <label class="dropzone" id="dropzone">
+          <input type="file" id="input-file" accept=".pbf,.osm.pbf">
+          <span class="dz-main" id="input-label">ここに <code>.osm.pbf</code> ファイルをドロップ、またはクリックして選択</span>
+          <span class="dz-sub">例: Geofabrik の地方別データ <code>kanto-latest.osm.pbf</code> など</span>
+        </label>
+        <p id="input-warning" class="warn" hidden></p>
+        <details class="regions">
+          <summary>地方別データのダウンロード先（Geofabrik）</summary>
+          <p>下のリンクからダウンロードしたファイルを上で選択してください。ファイルが大きいほど時間とメモリが必要です。まずは小さめの地方で試すことをおすすめします。</p>
+          <ul class="region-list">
+            <li><a href="https://download.geofabrik.de/asia/japan/hokkaido.html" target="_blank" rel="noopener">北海道</a></li>
+            <li><a href="https://download.geofabrik.de/asia/japan/tohoku.html" target="_blank" rel="noopener">東北</a></li>
+            <li><a href="https://download.geofabrik.de/asia/japan/kanto.html" target="_blank" rel="noopener">関東</a></li>
+            <li><a href="https://download.geofabrik.de/asia/japan/chubu.html" target="_blank" rel="noopener">中部</a></li>
+            <li><a href="https://download.geofabrik.de/asia/japan/kansai.html" target="_blank" rel="noopener">近畿</a></li>
+            <li><a href="https://download.geofabrik.de/asia/japan/chugoku.html" target="_blank" rel="noopener">中国</a></li>
+            <li><a href="https://download.geofabrik.de/asia/japan/shikoku.html" target="_blank" rel="noopener">四国</a></li>
+            <li><a href="https://download.geofabrik.de/asia/japan/kyushu.html" target="_blank" rel="noopener">九州・沖縄</a></li>
+            <li><a href="https://download.geofabrik.de/asia/japan.html" target="_blank" rel="noopener">日本全体（実験的）</a></li>
+          </ul>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2><span class="step">2</span>地図の設定</h2>
+        <div class="form-grid">
+          <div class="field">
+            <label for="opt-name">地図名</label>
+            <input type="text" id="opt-name" value="OSM Japan" maxlength="50">
+            <p class="hint">端末の地図一覧に表示される名前です。</p>
+          </div>
+          <div class="field">
+            <label for="opt-codepage">文字コード</label>
+            <select id="opt-codepage">
+              <option value="65001" selected>Unicode（最近の機種）</option>
+              <option value="932">Shift_JIS（日本語版の旧機種）</option>
+              <option value="1252">Latin-1（英語版の旧機種）</option>
+            </select>
+            <p class="hint">日本語が表示されない場合は変更してください。</p>
+          </div>
+          <div class="field">
+            <label for="opt-fid">ファミリーID</label>
+            <input type="number" id="opt-fid" value="6324" min="1" max="65535">
+            <p class="hint">複数の地図を入れる場合は、地図ごとに別の値にしてください。</p>
+          </div>
+          <div class="field">
+            <label for="opt-mapid">地図番号（8桁）</label>
+            <input type="number" id="opt-mapid" value="63240001" min="10000000" max="99999999">
+            <p class="hint">タイルごとに連番が振られます。</p>
+          </div>
+        </div>
+
+        <fieldset class="checks">
+          <legend>機能</legend>
+          <label><input type="checkbox" id="opt-route" checked> ルート探索（ナビ）</label>
+          <label><input type="checkbox" id="opt-index" checked> 地名・住所検索</label>
+          <label><input type="checkbox" id="opt-pois" checked> 建物などの面からPOIを作成</label>
+          <label><input type="checkbox" id="opt-sea" checked> 海岸線から海を生成</label>
+          <label><input type="checkbox" id="opt-housenumbers"> 番地（ハウスナンバー）</label>
+        </fieldset>
+
+        <fieldset class="checks">
+          <legend>TYP（表示スタイル）</legend>
+          <label><input type="radio" name="opt-typ" value="editor" checked> 「TYP編集」で設定したTYPを使う</label>
+          <label><input type="radio" name="opt-typ" value="none"> 使わない（端末の標準表示）</label>
+        </fieldset>
+
+        <details class="advanced">
+          <summary>詳細設定</summary>
+          <div class="form-grid">
+            <div class="field">
+              <label for="opt-maxnodes">1タイルあたりの最大ノード数</label>
+              <input type="number" id="opt-maxnodes" value="1600000" min="50000" step="50000">
+              <p class="hint">メモリ不足になる場合は小さくすると改善することがあります。</p>
+            </div>
+            <div class="field">
+              <label for="opt-nametags">名前タグの優先順</label>
+              <input type="text" id="opt-nametags" value="name:ja,name">
+            </div>
+            <div class="field">
+              <label for="opt-sea-file">海データ (sea.zip・任意)</label>
+              <input type="file" id="opt-sea-file" accept=".zip">
+              <p class="hint">mkgmap配布元の precompiled sea。指定すると海岸線の欠けに強くなります。</p>
+            </div>
+            <div class="field">
+              <label for="opt-bounds-file">境界データ (bounds.zip・任意)</label>
+              <input type="file" id="opt-bounds-file" accept=".zip">
+              <p class="hint">住所検索の精度が上がります。</p>
+            </div>
+          </div>
+          <div class="field">
+            <label for="opt-extra">mkgmap 追加オプション（1行に1つ）</label>
+            <textarea id="opt-extra" rows="3" placeholder="--make-opposite-cycleways&#10;--min-size-polygon=8"></textarea>
+          </div>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2><span class="step">3</span>生成する</h2>
+        <div class="run-row">
+          <button id="run" class="primary" disabled>地図を生成</button>
+          <span id="run-status" class="muted">OSMデータを選択してください</span>
+          <span id="elapsed" class="elapsed" aria-live="off"></span>
+        </div>
+        <ol class="progress" id="progress">
+          <li data-step="init">CheerpJ 起動</li>
+          <li data-step="load">入力読み込み</li>
+          <li data-step="split">タイル分割 (splitter)</li>
+          <li data-step="mkgmap">地図生成 (mkgmap)</li>
+          <li data-step="collect">出力</li>
+        </ol>
+        <div id="result" class="result" hidden></div>
+        <p id="error" class="error" role="alert" hidden></p>
+        <details class="log" id="log-box">
+          <summary>処理ログ</summary>
+          <!-- CheerpJ writes Java's System.out / System.err into #console -->
+          <pre id="console" tabindex="0"></pre>
+        </details>
+        <p class="hint">処理中はこのタブを閉じたり、他のタブに長時間切り替えたりしないでください。大きなファイルでは数十分以上かかることがあります。</p>
+        <button id="clean" class="link">ブラウザ内の作業ファイルを削除</button>
+      </div>
+    </section>
+
+    <!-- ======================= TYP編集 ======================= -->
+    <section id="panel-typ" role="tabpanel" aria-labelledby="tab-typ" hidden>
+      <div class="card typ-card">
+        <div class="typ-toolbar">
+          <div class="typ-file">
+            <span class="muted">編集中:</span> <code id="typ-filename">-</code>
+          </div>
+          <div class="typ-actions">
+            <label class="button">TYPテキストを読み込む<input type="file" id="typ-import" accept=".txt" hidden></label>
+            <button id="typ-ja">表示名を日本語化</button>
+            <button id="typ-export">TYPテキストを保存</button>
+            <button id="typ-reset" class="danger-quiet">既定に戻す</button>
+          </div>
+        </div>
+        <p id="typ-status" class="muted typ-status" aria-live="polite"></p>
+
+        <div class="typ-tabs" role="tablist" aria-label="要素の種類">
+          <button role="tab" data-kind="polygon" aria-selected="true">ポリゴン <span class="count"></span></button>
+          <button role="tab" data-kind="line" aria-selected="false">ライン <span class="count"></span></button>
+          <button role="tab" data-kind="point" aria-selected="false">ポイント <span class="count"></span></button>
+          <button role="tab" data-kind="draworder" aria-selected="false">描画順 <span class="count"></span></button>
+        </div>
+
+        <div id="typ-browser" class="typ-browser">
+          <div class="typ-list-col">
+            <input type="search" id="typ-search" placeholder="名前・種類コードで絞り込み" aria-label="絞り込み">
+            <ul id="typ-list" class="typ-list"></ul>
+          </div>
+          <div id="typ-detail" class="typ-detail"></div>
+        </div>
+
+        <div id="typ-order" class="typ-order" hidden>
+          <p class="hint">ポリゴンは重なったとき、レベルが大きいものほど上に描画されます。「非表示」にしたポリゴンは地図に表示されません。</p>
+          <ul id="typ-order-list" class="typ-order-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= 使い方 ======================= -->
+    <section id="panel-help" role="tabpanel" aria-labelledby="tab-help" hidden>
+      <div class="card prose">
+        <h2>使い方</h2>
+        <ol>
+          <li><a href="https://download.geofabrik.de/asia/japan.html" target="_blank" rel="noopener">Geofabrik</a> から地方別の <code>.osm.pbf</code> をダウンロードします。</li>
+          <li>「地図生成」でファイルを選び、必要なら設定を変えて「地図を生成」を押します。</li>
+          <li>完成した <code>gmapsupp.img</code> を、Garmin 端末（または microSD カード）の <code>Garmin</code> フォルダにコピーします。すでに同名のファイルがある場合は、別名（例: <code>gmapjpn.img</code>）にしてください。</li>
+        </ol>
+        <h3>TYP編集について</h3>
+        <p>TYPファイルは地図の色や線の太さ、アイコンを決めるファイルです。既定では mkgmap 付属の <code>mapnik.txt</code> に日本語の表示名を付けたものを使います。「TYP編集」で色・表示名・線幅・ポリゴンの描画順を変更でき、内容はこのブラウザに自動保存されます。生成時、TYPのファミリーIDと文字コードは地図の設定に自動で合わせます。</p>
+        <h3>動作環境・注意</h3>
+        <ul>
+          <li>最新の Chrome / Edge / Firefox / Safari のデスクトップ版を推奨します。メモリの多いPCほど大きなファイルを処理できます。</li>
+          <li>日本全体（約2GB）の処理は非常に時間がかかり、メモリ不足で失敗することがあります。地方単位での利用をおすすめします。</li>
+          <li>Java の実行には <a href="https://cheerpj.com/" target="_blank" rel="noopener">CheerpJ</a> を使用しており、初回は実行環境のダウンロードに時間がかかります。</li>
+        </ul>
+        <h3>ライセンス</h3>
+        <ul>
+          <li>地図データ: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>（ODbL）</li>
+          <li><a href="https://www.mkgmap.org.uk/" target="_blank" rel="noopener">mkgmap</a> / splitter: GPL（<a href="tools/LICENCE-mkgmap.txt">ライセンス</a>）。同梱のjarは公式配布物を改変せずに使用しています。</li>
+          <li>Java 実行環境: <a href="https://cheerpj.com/" target="_blank" rel="noopener">CheerpJ</a> (Leaning Technologies)</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap site-footer">
+    <span>Map data © OpenStreetMap contributors · Powered by mkgmap, splitter &amp; CheerpJ</span>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
